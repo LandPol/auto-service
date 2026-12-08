@@ -9,7 +9,7 @@ import {CarCollection} from '../models/car-collection.model';
 })
 
 export class CarService {
-  private apiUrl = "http://localhost:8080/api/clients";
+  private apiUrl = "/api/clients";
 
   constructor(private http: HttpClient) {
 
