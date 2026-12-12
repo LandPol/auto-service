@@ -11,6 +11,19 @@ services:
     depends_on:
       - car-service
       - client-service
+  client-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${CLIENT_DB_NAME:-clientdb}
+      POSTGRES_USER: ${CLIENT_DB_USER:-clientuser}
+      POSTGRES_PASSWORD: ${CLIENT_DB_PASSWORD:-clientpass}
+    volumes:
+      - client-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${CLIENT_DB_USER:-clientuser} -d ${CLIENT_DB_NAME:-clientdb}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
   client-service:
     build: ./client-service
     environment:
@@ -29,3 +42,5 @@ services:
       GATEWAY_HTTP_HOST: "localhost:8080"
     depends_on:
       - gateway-service
+volumes:
+  client-db-data:
