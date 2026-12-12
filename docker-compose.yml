@@ -11,6 +11,7 @@ services:
     depends_on:
       - car-service
       - client-service
+
   client-db:
     image: postgres:17-alpine
     environment:
@@ -24,23 +25,63 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
   client-service:
     build: ./client-service
+    ports:
+      - "8081:8081"
     environment:
+      SPRING_PROFILES_ACTIVE: "docker"
+      DB_URL: "jdbc:postgresql://client-db:5432/${CLIENT_DB_NAME:-clientdb}"
+      DB_USERNAME: "${CLIENT_DB_USER:-clientuser}"
+      DB_PASSWORD: "${CLIENT_DB_PASSWORD:-clientpass}"
       CAR_SERVICE_URL: "http://car-service:8082"
     depends_on:
-      - car-service
+      car-service:
+        condition: service_started
+      client-db:
+        condition: service_healthy
+
+  car-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${CAR_DB_NAME:-cardb}
+      POSTGRES_USER: ${CAR_DB_USER:-caruser}
+      POSTGRES_PASSWORD: ${CAR_DB_PASSWORD:-carpass}
+    volumes:
+      - car-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${CAR_DB_USER:-caruser} -d ${CAR_DB_NAME:-cardb}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   car-service:
     build: ./car-service
+    ports:
+      - "8082:8082"
+
+    environment:
+      SPRING_PROFILES_ACTIVE: "docker"
+      DB_URL: "jdbc:postgresql://car-db:5432/${CAR_DB_NAME:-cardb}"
+      DB_USERNAME: "${CAR_DB_USER:-caruser}"
+      DB_PASSWORD: "${CAR_DB_PASSWORD:-carpass}"
+    depends_on:
+      car-db:
+        condition: service_healthy
+
   frontend:
     build: ./frontend
     ports:
       - "8085:80"
     environment:
+      SPRING_PROFILES_ACTIVE: "docker"
       NGINX_PORT: "80"
       API_UPSTREAM: "http://gateway-service:8080"
       GATEWAY_HTTP_HOST: "localhost:8080"
     depends_on:
       - gateway-service
+
 volumes:
   client-db-data:
+  car-db-data:
